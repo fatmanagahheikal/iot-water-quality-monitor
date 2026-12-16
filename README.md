@@ -52,4 +52,6 @@ The instrument showed 633 mV while the cloud stored 63.1. I traced it to a wrong
 
 **Fatma Heikal**, researcher on the project. I did all the technical work: connecting the hardware, the Raspberry Pi service, the firmware for both LoRa boards, the cloud pipeline, the dashboard, and the testing and fault-finding.
 
+**LinkedIn:** [Fatma Heikal](https://www.linkedin.com/in/fatma-heikal-029b90203)
+
 **Contact:** [fatmaheikal777@gmail.com](mailto:fatmaheikal777@gmail.com)
