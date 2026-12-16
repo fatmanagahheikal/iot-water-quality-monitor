@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Water Quality Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Instrument panel: sticky status bar, eight parameter tiles, detail chart, recent log */
+:root{
+  --bg:#EFF3F9; --surface:#FFFFFF; --surface-2:#E3EAF4;
+  --ink:#14202E; --muted:#58697F; --line:#CCD7E6;
+  --accent:#1B55C0; --accent-soft:#DAE5FA; --on-accent:#FFFFFF;
+  --ok:#17764A; --ok-soft:#D5EEE1;
+  --warn:#8C5C05; --warn-soft:#F7E6C6;
+  --bad:#A22A1F; --bad-soft:#F7DBD8;
+  --font-ui:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --font-num:"IBM Plex Mono","SF Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#080E16; --surface:#0E1823; --surface-2:#15222F;
+    --ink:#E4ECF6; --muted:#8395AA; --line:#21303F;
+    --accent:#5C9DFF; --accent-soft:#10243E; --on-accent:#05101F;
+    --ok:#55D196; --ok-soft:#0C2D1D;
+    --warn:#E4B053; --warn-soft:#2F2309;
+    --bad:#EF8B7F; --bad-soft:#361411;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#080E16; --surface:#0E1823; --surface-2:#15222F;
+  --ink:#E4ECF6; --muted:#8395AA; --line:#21303F;
+  --accent:#5C9DFF; --accent-soft:#10243E; --on-accent:#05101F;
+  --ok:#55D196; --ok-soft:#0C2D1D;
+  --warn:#E4B053; --warn-soft:#2F2309;
+  --bad:#EF8B7F; --bad-soft:#361411;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:var(--font-ui); font-size:15px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{
+  max-width:1120px; margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 48px;
+}
+
+/* ---------- status bar ---------- */
+header{
+  position:sticky; top:0; z-index:10;
+  background:var(--surface); border-bottom:1px solid var(--line);
+  margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));
+  margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:14px; margin-bottom:24px;
+}
+.head-row{display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px}
+.brand{display:flex; align-items:center; gap:10px; margin-inline-end:auto}
+.brand h1{font-size:18px; font-weight:600; margin:0; letter-spacing:-.015em}
+.brand .sub{
+  font-size:12px; color:var(--muted); display:block; font-weight:400;
+  font-family:var(--font-num); letter-spacing:.01em;
+}
+.dot{width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none}
+.dot.live{background:var(--ok); box-shadow:0 0 0 3px var(--ok-soft)}
+.dot.stale{background:var(--warn); box-shadow:0 0 0 3px var(--warn-soft)}
+.dot.down{background:var(--bad); box-shadow:0 0 0 3px var(--bad-soft)}
+.status{font-size:13px; color:var(--muted)}
+.status b{color:var(--ink); font-weight:600}
+.status .ts{font-family:var(--font-num); font-variant-numeric:tabular-nums}
+
+button, select{
+  font-family:inherit; font-size:13px; color:var(--ink);
+  background:var(--surface-2); border:1px solid var(--line);
+  border-radius:7px; padding:7px 12px; cursor:pointer;
+}
+button:hover, select:hover{border-color:var(--accent)}
+button:focus-visible, select:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+button.primary{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600}
+button[disabled]{opacity:.55; cursor:default}
+
+/* ---------- parameter tiles ---------- */
+.grid{
+  display:grid; gap:12px;
+  grid-template-columns:repeat(auto-fit,minmax(224px,1fr));
+  margin-bottom:28px;
+}
+.card{
+  background:var(--surface); border:1px solid var(--line); border-radius:10px;
+  padding:14px 16px 10px; min-width:0;
+  display:flex; flex-direction:column; gap:6px;
+  cursor:pointer; transition:border-color .15s;
+}
+.card:hover{border-color:var(--accent)}
+.card[aria-selected="true"]{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+.card:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.card .top{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.card .name{font-size:13px; font-weight:500; color:var(--muted); min-width:0}
+.card .code{font-family:var(--font-num); font-size:11px; color:var(--muted); letter-spacing:.04em; flex:none}
+.card .val{
+  font-family:var(--font-num); font-variant-numeric:tabular-nums;
+  font-size:30px; font-weight:500; line-height:1.1; letter-spacing:-.02em;
+}
+.card .unit{font-size:13px; color:var(--muted); font-weight:400; margin-inline-start:5px}
+.card .spark{height:30px; width:100%; display:block}
+.pill{
+  font-size:11px; font-weight:600; padding:2px 9px; border-radius:20px;
+  background:var(--surface-2); color:var(--muted); align-self:flex-start;
+  letter-spacing:.01em;
+}
+.pill.ok{background:var(--ok-soft); color:var(--ok)}
+.pill.warn{background:var(--warn-soft); color:var(--warn)}
+.pill.bad{background:var(--bad-soft); color:var(--bad)}
+
+/* ---------- chart ---------- */
+.panel{
+  background:var(--surface); border:1px solid var(--line);
+  border-radius:10px; padding:18px 16px; margin-bottom:20px;
+}
+.panel-head{display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 16px; margin-bottom:14px}
+.panel-head h2{font-size:15px; font-weight:600; margin:0; margin-inline-end:auto}
+.panel-head .meta{
+  font-family:var(--font-num); font-size:12px; color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.chart-box{width:100%; overflow-x:auto}
+#chart{width:100%; height:300px; display:block; min-width:280px}
+
+table{border-collapse:collapse; width:100%; font-size:13px}
+th,td{text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); white-space:nowrap}
+th{
+  font-size:11px; font-weight:600; color:var(--muted);
+  letter-spacing:.05em; text-transform:uppercase;
+  font-family:var(--font-num);
+}
+td.num{font-family:var(--font-num); font-variant-numeric:tabular-nums}
+.table-box{overflow-x:auto}
+
+.note{font-size:12px; color:var(--muted); line-height:1.7}
+.msg{
+  background:var(--bad-soft); color:var(--bad); border:1px solid currentColor;
+  border-radius:8px; padding:12px 14px; font-size:13px; margin-bottom:20px;
+}
+footer{font-size:12px; color:var(--muted); border-top:1px solid var(--line); padding-top:16px; margin-top:28px}
+footer code{font-family:var(--font-num); font-size:11px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="head-row">
+    <div class="brand">
+      <span class="dot" id="dot"></span>
+      <span>
+        <h1>Water Quality Monitor</h1>
+        <span class="sub" id="chanName">ThingSpeak</span>
+      </span>
+    </div>
+    <div class="status" id="status">Loading…</div>
+    <select id="count" aria-label="Number of readings">
+      <option value="30">Last 30</option>
+      <option value="100" selected>Last 100</option>
+      <option value="300">Last 300</option>
+      <option value="1000">Last 1000</option>
+      <option value="4000">Last 4000 (~1 day)</option>
+      <option value="8000">Last 8000 (max)</option>
+    </select>
+    <button id="refresh" class="primary" type="button">Refresh</button>
+    <button id="csv" type="button">Download CSV</button>
+  </div>
+</header>
+
+<div id="err" class="msg" hidden></div>
+
+<div class="grid" id="cards"></div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2 id="chartTitle">Temperature</h2>
+    <span class="meta" id="chartMeta"></span>
+  </div>
+  <div class="chart-box"><svg id="chart" role="img" aria-label="Parameter trend chart"></svg></div>
+  <p class="note" style="margin:12px 0 0">Select any tile above to chart that parameter. The shaded band marks the reference range.</p>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Last 10 readings</h2></div>
+  <div class="table-box"><table id="recent"><tbody></tbody></table></div>
+</section>
+
+<footer>
+  <p style="margin:0 0 6px">
+    pH&#8209;W218 probe set &rarr; Raspberry Pi 4 &rarr; LoRa 868&nbsp;MHz &rarr; Heltec receiver &rarr; ThingSpeak.
+    This page reads the channel directly with its read key, so it works on any connected
+    device with no sign-in.
+  </p>
+  <p style="margin:0" class="note">
+    Reference ranges follow general drinking-water guidance and are indicative only, not a
+    verdict on the sample. Refreshes every 30&nbsp;s.
+  </p>
+</footer>
+
+</div>
+
+<script src="config.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  // Channel id and read key come from config.js (copy config.example.js)
+  var CFG      = window.WATER_MONITOR || {};
+  var CHANNEL  = CFG.channel || "";
+  var READ_KEY = CFG.readKey || "";
+
+  var FIELDS = [
+    {k:"field1", name:"Temperature",        code:"T",    unit:"°C",    dec:1, lo:null, hi:null},
+    {k:"field2", name:"Acidity",            code:"pH",   unit:"pH",         dec:2, lo:6.5,  hi:8.5},
+    {k:"field3", name:"Dissolved solids",   code:"TDS",  unit:"ppm",        dec:0, lo:0,    hi:500},
+    {k:"field4", name:"Conductivity",       code:"EC",   unit:"µS/cm", dec:0, lo:0,    hi:1000},
+    {k:"field5", name:"Salinity",           code:"Salt", unit:"ppm",        dec:0, lo:null, hi:null},
+    {k:"field6", name:"Specific gravity",   code:"S.G",  unit:"",           dec:3, lo:null, hi:null},
+    {k:"field7", name:"Redox potential",    code:"ORP",  unit:"mV",         dec:1, lo:200,  hi:800},
+    {k:"field8", name:"Conductivity factor",code:"CF",   unit:"",           dec:2, lo:null, hi:null}
+  ];
+
+  var feeds = [];
+  var selected = 0;
+
+  function $(id){ return document.getElementById(id); }
+
+  function num(v){
+    if(v === null || v === undefined || v === "") return null;
+    var n = parseFloat(v);
+    return isFinite(n) ? n : null;
+  }
+
+  function fmt(n, dec){ return n === null ? "—" : n.toFixed(dec); }
+
+  function clockOf(iso){
+    return new Date(iso).toLocaleTimeString("en-GB",
+      {hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false});
+  }
+
+  function dateOf(iso){
+    return new Date(iso).toLocaleDateString("en-GB",
+      {day:"2-digit", month:"short", year:"numeric"});
+  }
+
+  function verdict(f, v){
+    if(v === null) return {cls:"", txt:"No reading"};
+    if(f.lo === null && f.hi === null) return {cls:"", txt:"Reference"};
+    if(v < f.lo) return {cls:"bad", txt:"Below range"};
+    if(v > f.hi) return {cls:"bad", txt:"Above range"};
+    var span = f.hi - f.lo;
+    if(span > 0 && (v - f.lo < span*0.08 || f.hi - v < span*0.08))
+      return {cls:"warn", txt:"Near limit"};
+    return {cls:"ok", txt:"In range"};
+  }
+
+  function seriesOf(fieldKey){
+    var out = [];
+    for(var i=0;i<feeds.length;i++){
+      var v = num(feeds[i][fieldKey]);
+      if(v !== null) out.push({t:new Date(feeds[i].created_at).getTime(), v:v});
+    }
+    return out;
+  }
+
+  // ---------- sparkline ----------
+  function sparkPath(vals, w, h){
+    if(vals.length < 2) return "";
+    var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+    var span = (max - min) || 1;
+    var pad = 3, d = "";
+    for(var i=0;i<vals.length;i++){
+      var x = pad + (w - pad*2) * (i/(vals.length-1));
+      var y = (h - pad) - (h - pad*2) * ((vals[i]-min)/span);
+      d += (i===0 ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1);
+    }
+    return d;
+  }
+
+  function renderCards(){
+    var box = $("cards");
+    box.innerHTML = "";
+
+    FIELDS.forEach(function(f, idx){
+      var s = seriesOf(f.k);
+      var last = s.length ? s[s.length-1].v : null;
+      var vd = verdict(f, last);
+
+      var card = document.createElement("div");
+      card.className = "card";
+      card.setAttribute("role","button");
+      card.setAttribute("tabindex","0");
+      card.setAttribute("aria-selected", idx === selected ? "true" : "false");
+
+      var top = document.createElement("div");
+      top.className = "top";
+      var nm = document.createElement("span"); nm.className = "name"; nm.textContent = f.name;
+      var cd = document.createElement("span"); cd.className = "code"; cd.textContent = f.code;
+      top.appendChild(nm); top.appendChild(cd);
+
+      var val = document.createElement("div");
+      val.className = "val";
+      val.textContent = fmt(last, f.dec);
+      if(f.unit){
+        var u = document.createElement("span"); u.className = "unit"; u.textContent = f.unit;
+        val.appendChild(u);
+      }
+
+      var pill = document.createElement("span");
+      pill.className = "pill " + vd.cls;
+      pill.textContent = vd.txt;
+
+      var W = 220, H = 30;
+      var svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      svg.setAttribute("class","spark");
+      svg.setAttribute("viewBox","0 0 "+W+" "+H);
+      svg.setAttribute("preserveAspectRatio","none");
+      svg.setAttribute("aria-hidden","true");
+      var d = sparkPath(s.slice(-40).map(function(p){return p.v;}), W, H);
+      if(d){
+        var p = document.createElementNS("http://www.w3.org/2000/svg","path");
+        p.setAttribute("d", d);
+        p.setAttribute("fill","none");
+        p.setAttribute("stroke","currentColor");
+        p.setAttribute("stroke-width","1.6");
+        p.setAttribute("stroke-linejoin","round");
+        p.setAttribute("stroke-linecap","round");
+        p.setAttribute("vector-effect","non-scaling-stroke");
+        svg.appendChild(p);
+        svg.style.color = "var(--accent)";
+      }
+
+      card.appendChild(top);
+      card.appendChild(val);
+      card.appendChild(pill);
+      card.appendChild(svg);
+
+      function pick(){ selected = idx; renderCards(); renderChart(); }
+      card.addEventListener("click", pick);
+      card.addEventListener("keydown", function(e){
+        if(e.key === "Enter" || e.key === " "){ e.preventDefault(); pick(); }
+      });
+
+      box.appendChild(card);
+    });
+  }
+
+  // ---------- detail chart ----------
+  function renderChart(){
+    var f = FIELDS[selected];
+    var s = seriesOf(f.k);
+    var svg = $("chart");
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+
+    $("chartTitle").textContent = f.name + (f.unit ? "  (" + f.unit + ")" : "");
+
+    if(s.length < 2){
+      $("chartMeta").textContent = "not enough readings";
+      return;
+    }
+
+    var vals = s.map(function(p){return p.v;});
+    var dataMin = Math.min.apply(null, vals);
+    var dataMax = Math.max.apply(null, vals);
+
+    var pad = (dataMax - dataMin) * 0.12;
+    if(pad === 0) pad = Math.max(Math.abs(dataMax) * 0.05, 0.5);
+    var yMin = dataMin - pad, yMax = dataMax + pad;
+
+    if(f.lo !== null && f.lo >= 0 && f.lo < yMin && (yMin - f.lo) < (yMax-yMin)*1.5) yMin = f.lo - pad;
+    if(f.hi !== null && f.hi > yMax && (f.hi - yMax) < (yMax-yMin)*1.5) yMax = f.hi + pad;
+
+    var W = 900, H = 300;
+    var ML = 58, MR = 14, MT = 14, MB = 34;
+    var pw = W - ML - MR, ph = H - MT - MB;
+
+    svg.setAttribute("viewBox","0 0 "+W+" "+H);
+    svg.setAttribute("preserveAspectRatio","none");
+
+    var NS = "http://www.w3.org/2000/svg";
+    function el(tag, attrs){
+      var e = document.createElementNS(NS, tag);
+      for(var k in attrs) e.setAttribute(k, attrs[k]);
+      return e;
+    }
+    function X(i){ return ML + pw * (i/(s.length-1)); }
+    function Y(v){ return MT + ph * (1 - (v - yMin)/(yMax - yMin)); }
+
+    // reference band
+    if(f.lo !== null && f.hi !== null){
+      var yTop = Y(Math.min(f.hi, yMax));
+      var yBot = Y(Math.max(f.lo, yMin));
+      if(yBot > yTop){
+        svg.appendChild(el("rect",{
+          x:ML, y:yTop, width:pw, height:(yBot-yTop),
+          fill:"var(--ok-soft)", opacity:"0.6"
+        }));
+      }
+    }
+
+    // gridlines + y labels
+    var TICKS = 5;
+    for(var i=0;i<TICKS;i++){
+      var tv = yMin + (yMax - yMin) * (i/(TICKS-1));
+      var ty = Y(tv);
+      svg.appendChild(el("line",{
+        x1:ML, y1:ty, x2:ML+pw, y2:ty, stroke:"var(--line)", "stroke-width":"1"
+      }));
+      var lab = el("text",{
+        x:ML-8, y:ty+4, "text-anchor":"end",
+        fill:"var(--muted)", "font-size":"11",
+        "font-family":"IBM Plex Mono, monospace"
+      });
+      lab.textContent = tv.toFixed(f.dec);
+      svg.appendChild(lab);
+    }
+
+    // area
+    var area = "M" + X(0) + " " + Y(s[0].v);
+    for(var j=1;j<s.length;j++) area += "L" + X(j).toFixed(1) + " " + Y(s[j].v).toFixed(1);
+    area += "L" + X(s.length-1).toFixed(1) + " " + (MT+ph) + "L" + X(0) + " " + (MT+ph) + "Z";
+    svg.appendChild(el("path",{d:area, fill:"var(--accent)", opacity:"0.12"}));
+
+    // line
+    var line = "M" + X(0) + " " + Y(s[0].v);
+    for(var m=1;m<s.length;m++) line += "L" + X(m).toFixed(1) + " " + Y(s[m].v).toFixed(1);
+    svg.appendChild(el("path",{
+      d:line, fill:"none", stroke:"var(--accent)",
+      "stroke-width":"2", "stroke-linejoin":"round", "stroke-linecap":"round",
+      "vector-effect":"non-scaling-stroke"
+    }));
+
+    // latest point
+    svg.appendChild(el("circle",{
+      cx:X(s.length-1), cy:Y(s[s.length-1].v), r:"4",
+      fill:"var(--accent)", stroke:"var(--surface)", "stroke-width":"2"
+    }));
+
+    // x labels
+    [0, Math.floor((s.length-1)/2), s.length-1].forEach(function(idx, n){
+      var anchor = n===0 ? "start" : (n===1 ? "middle" : "end");
+      var t = el("text",{
+        x:X(idx), y:MT+ph+20, "text-anchor":anchor,
+        fill:"var(--muted)", "font-size":"11",
+        "font-family":"IBM Plex Mono, monospace"
+      });
+      t.textContent = clockOf(new Date(s[idx].t).toISOString());
+      svg.appendChild(t);
+    });
+
+    $("chartMeta").textContent =
+      "min " + dataMin.toFixed(f.dec) + "   max " + dataMax.toFixed(f.dec) +
+      "   n=" + s.length;
+  }
+
+  // ---------- recent log ----------
+  function renderTable(){
+    var tb = $("recent").querySelector("tbody");
+    tb.innerHTML = "";
+
+    var head = document.createElement("tr");
+    ["Time"].concat(FIELDS.map(function(f){return f.code;})).forEach(function(h){
+      var th = document.createElement("th"); th.textContent = h; head.appendChild(th);
+    });
+    tb.appendChild(head);
+
+    feeds.slice(-10).reverse().forEach(function(row){
+      var tr = document.createElement("tr");
+      var td0 = document.createElement("td");
+      td0.className = "num";
+      td0.textContent = clockOf(row.created_at);
+      tr.appendChild(td0);
+      FIELDS.forEach(function(f){
+        var td = document.createElement("td");
+        td.className = "num";
+        td.textContent = fmt(num(row[f.k]), f.dec);
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  }
+
+  // ---------- status ----------
+  function renderStatus(){
+    var dot = $("dot"), st = $("status");
+    if(!feeds.length){
+      dot.className = "dot down";
+      st.innerHTML = "<b>No data</b>";
+      return;
+    }
+    var lastIso = feeds[feeds.length-1].created_at;
+    var ageSec = Math.round((Date.now() - new Date(lastIso).getTime())/1000);
+
+    var cls, label;
+    if(ageSec < 120){ cls = "live";  label = "Live"; }
+    else if(ageSec < 1800){ cls = "stale"; label = "Delayed"; }
+    else { cls = "down"; label = "Offline"; }
+
+    var age;
+    if(ageSec < 90) age = ageSec + " s ago";
+    else if(ageSec < 5400) age = Math.round(ageSec/60) + " min ago";
+    else if(ageSec < 172800) age = Math.round(ageSec/3600) + " h ago";
+    else age = Math.round(ageSec/86400) + " d ago";
+
+    dot.className = "dot " + cls;
+    st.innerHTML = "<b>" + label + "</b> · last reading " +
+      "<span class='ts'>" + clockOf(lastIso) + "</span> on " +
+      "<span class='ts'>" + dateOf(lastIso) + "</span> (" + age + ")";
+  }
+
+  // ---------- fetch ----------
+  function load(){
+    if(!CHANNEL || !READ_KEY){
+      $("err").hidden = false;
+      $("err").textContent = "Missing config.js: copy config.example.js to config.js and add your ThingSpeak channel id and read key.";
+      $("status").textContent = "Not configured";
+      return;
+    }
+    var n = $("count").value;
+    var url = "https://api.thingspeak.com/channels/" + CHANNEL +
+              "/feeds.json?api_key=" + READ_KEY + "&results=" + n +
+              "&_=" + Date.now();
+
+    $("refresh").disabled = true;
+
+    fetch(url, {cache:"no-store"})
+      .then(function(r){
+        if(!r.ok) throw new Error("ThingSpeak returned status " + r.status);
+        return r.json();
+      })
+      .then(function(j){
+        if(!j || !j.feeds) throw new Error("Unexpected response from ThingSpeak");
+        feeds = j.feeds;
+        if(j.channel && j.channel.name &&
+           j.channel.name.toLowerCase() !== "water quality monitor"){
+          $("chanName").textContent = j.channel.name + " · channel " + CHANNEL;
+        }
+        $("err").hidden = true;
+        renderStatus();
+        renderCards();
+        renderChart();
+        renderTable();
+      })
+      .catch(function(e){
+        var box = $("err");
+        box.hidden = false;
+        box.textContent = "Could not load data: " + e.message +
+          ". Check that this device is online and that the read key is still valid.";
+        $("dot").className = "dot down";
+      })
+      .then(function(){ $("refresh").disabled = false; });
+  }
+
+  // ---------- CSV export ----------
+  function toCSV(){
+    if(!feeds.length) return;
+    var head = ["timestamp"].concat(FIELDS.map(function(f){return f.code;})).join(",");
+    var rows = feeds.map(function(r){
+      return [r.created_at].concat(FIELDS.map(function(f){
+        var v = num(r[f.k]);
+        return v === null ? "" : v;
+      })).join(",");
+    });
+    var blob = new Blob([head + "\n" + rows.join("\n")], {type:"text/csv;charset=utf-8"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "water_quality_" + CHANNEL + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+  }
+
+  $("refresh").addEventListener("click", load);
+  $("count").addEventListener("change", load);
+  $("csv").addEventListener("click", toCSV);
+
+  if(CHANNEL) $("chanName").textContent = "ThingSpeak · channel " + CHANNEL;
+  load();
+  setInterval(load, 30000);
+})();
+</script>
+</body>
+</html>

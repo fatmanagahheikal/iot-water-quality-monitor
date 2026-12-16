@@ -1,0 +1,15 @@
+[Unit]
+Description=LoRa Water Quality Sender
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=admin
+WorkingDirectory=/home/admin/iot
+ExecStart=/home/admin/iot/venv/bin/python /home/admin/iot/lora_send.py
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

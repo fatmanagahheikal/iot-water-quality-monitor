@@ -1,0 +1,22 @@
+# Local credentials: copy the matching *.example file instead
+raspberry-pi/config.py
+arduino/rx_lora_thingspeak/secrets.h
+dashboard/config.js
+
+# Tuya / tinytuya output (contains device keys)
+snapshot.json
+devices.json
+tinytuya.json
+tuya-raw.json
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Exported data, editor, OS
+*.csv
+.vscode/
+.DS_Store
+Thumbs.db
