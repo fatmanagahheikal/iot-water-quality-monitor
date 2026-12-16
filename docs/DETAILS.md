@@ -2,6 +2,15 @@
 
 ## Pipeline
 
+```mermaid
+flowchart LR
+    A["Probe set"] -->|Wi-Fi| B["Raspberry Pi 4"]
+    B -->|USB| C["LoRa transmitter"]
+    C -->|868 MHz radio| D["LoRa receiver"]
+    D -->|Wi-Fi| E["ThingSpeak cloud"]
+    E --> F["Dashboard"]
+```
+
 1. **Measure.** A Python service on the Raspberry Pi polls the probe set every 20 seconds over the local network and scales the raw values.
 2. **Transmit.** The Pi writes one short text packet to the transmitter board, which sends it by LoRa and shows it on its screen.
 3. **Publish.** The receiver checks that each field is numeric and uploads the packet to ThingSpeak. If an upload fails, it retries with the newest reading.

@@ -2,7 +2,9 @@
 
 Eight water quality readings, sent by LoRa radio to the cloud and shown on a web dashboard. Once powered, it runs without a computer.
 
-![Four stages with pH 7.38 at each one: instrument screen, transmitter board, receiver board and dashboard](docs/images/journey.jpg)
+![The full system on a lab bench, labelled: probes in a water tank, tester, Raspberry Pi 4, LoRa transmitter, LoRa receiver and live dashboard](docs/images/system.jpg)
+
+*The full system running on 21 October 2026, with live readings on the screen.*
 
 **Built with:** Python · Arduino C++ (ESP32-S3) · LoRa 868 MHz · Raspberry Pi · ThingSpeak · JavaScript
 
@@ -10,16 +12,15 @@ Eight water quality readings, sent by LoRa radio to the cloud and shown on a web
 |:---:|:---:|:---:|:---:|
 | parameters measured | between readings | readings stored in the cloud | LoRa packets lost in bench tests |
 
-## How it connects
+## One reading, end to end
 
-```mermaid
-flowchart LR
-    A["Probe set"] -->|Wi-Fi| B["Raspberry Pi 4"]
-    B -->|USB| C["LoRa transmitter"]
-    C -->|868 MHz radio| D["LoRa receiver"]
-    D -->|Wi-Fi| E["ThingSpeak cloud"]
-    E --> F["Dashboard"]
-```
+![Four stages with pH 7.38 at each one: instrument screen, transmitter board, receiver board and dashboard](docs/images/journey.jpg)
+
+## Up close
+
+| Probes in the water | Raspberry Pi and transmitter | Receiver with its antenna |
+|:---:|:---:|:---:|
+| ![pH, temperature and other probes submerged in a glass tank](docs/images/probes-in-water.jpg) | ![Raspberry Pi 4 connected by USB to the LoRa transmitter board](docs/images/pi-and-transmitter.jpg) | ![LoRa receiver board and antenna, its screen showing signal strength and readings](docs/images/receiver-antenna.jpg) |
 
 ## Dashboard
 
@@ -28,7 +29,7 @@ flowchart LR
   <img src="docs/images/dashboard.png" alt="Dashboard with eight parameter tiles and a temperature chart">
 </picture>
 
-Current values, trends, reference ranges and CSV export. It reads "Offline" here because the hardware was switched off when I took the screenshot.
+Current values, trends, reference ranges and CSV export. The hardware was off when I took this screenshot, so it reads "Offline". The photo at the top shows it live.
 
 ## A bug I caught by checking the instrument
 
